@@ -14,3 +14,6 @@ node_modules/
 # build output
 dist/
 build/
+
+# private working notes
+DESIGN_NOTES.md

@@ -98,6 +98,8 @@ When a step needs a real design decision, **stop**. Then:
 
 After I choose, tell me in two lines what I should note in DECISIONS.md.
 
+For small decisions (naming, status codes, page size, validation rules), give me only your pick and a one-line reason, and carry on. Show full options and trade-offs only for the four required decisions in the brief, and for the database design, the reply tree and the AI check. Keep every solution as simple as it can be while still meeting the brief.
+
 **Do not write the content of PLAN.md or DECISIONS.md.** They have to be in my own words. The README setup and run steps you may write. The "assumptions" part of the README is mine.
 
 Decision points you must stop for: database design choices, how the reply tree is stored, what removal does to replies, how the caller is identified without login, the rate limit method and numbers, where rate limit counters live, the AI provider, the AI flag rule, what happens when the AI fails, the live update method, and the reconnect behaviour.
