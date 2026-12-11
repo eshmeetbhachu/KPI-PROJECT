@@ -46,7 +46,14 @@ Run these from the project root.
    pip install -r requirements.txt
    ```
 
-4. Set up the frontend (in a second terminal, from the project root).
+4. Create the database tables (from `backend/`, with the virtual environment active).
+   Safe to run again; it never deletes data.
+   ```
+   python -m scripts.init_db
+   ```
+   To start again with an empty database: `docker compose down -v`, then `docker compose up -d` and run this again.
+
+5. Set up the frontend (in a second terminal, from the project root).
    ```
    cd frontend
    npm install
