@@ -63,6 +63,11 @@ export default function Comment({ comment }) {
           {replies.map((reply) => (
             <Comment key={reply.id} comment={reply} />
           ))}
+          {hasMore && (
+            <button onClick={loadReplies}>
+              Load more replies ({replyCount - replies.length} left)
+            </button>
+          )}
         </div>
       )}
     </div>
