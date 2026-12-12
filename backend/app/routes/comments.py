@@ -1,8 +1,11 @@
+import time
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from app.caller import get_caller
 from app.db import get_connection
+from app.services.rate_limiter import check_rate_limit
 
 router = APIRouter()
 
@@ -24,6 +27,16 @@ def clean_body(body):
             detail=f"Comment must be at most {MAX_BODY_LENGTH} characters",
         )
     return body
+
+
+def enforce_rate_limit(name):
+    seconds_to_wait = check_rate_limit(name, time.monotonic())
+    if seconds_to_wait > 0:
+        raise HTTPException(
+            status_code=429,
+            detail=f"You are posting too fast. Try again in {seconds_to_wait} seconds.",
+            headers={"Retry-After": str(seconds_to_wait)},
+        )
 
 
 # The query asks for PAGE_SIZE + 1 rows; getting the extra row means another page exists.
@@ -90,6 +103,7 @@ def list_replies(comment_id: int, after: int | None = None):
 @router.post("/threads/{thread_id}/comments", status_code=201)
 def post_comment(thread_id: int, comment: NewComment, caller=Depends(get_caller)):
     body = clean_body(comment.body)
+    enforce_rate_limit(caller["name"])
     with get_connection() as conn:
         # Selecting from threads means a missing thread inserts nothing.
         new_comment = conn.execute(
@@ -108,6 +122,7 @@ def post_comment(thread_id: int, comment: NewComment, caller=Depends(get_caller)
 @router.post("/comments/{comment_id}/replies", status_code=201)
 def post_reply(comment_id: int, reply: NewComment, caller=Depends(get_caller)):
     body = clean_body(reply.body)
+    enforce_rate_limit(caller["name"])
     with get_connection() as conn:
         # thread_id is copied from the parent, and the status check sits in the
         # same statement, so a parent removed a moment earlier is never replied to.
