@@ -3,6 +3,7 @@ import logging
 from app.config import AI_CHECK_RETRIES
 from app.db import get_connection
 from app.services.ai_check import AICheckFailed, check_comment
+from app.services.events import add_event
 
 # uvicorn already prints this logger, so these lines show up in the server terminal.
 logger = logging.getLogger("uvicorn.error")
@@ -43,7 +44,7 @@ def save_check_result(comment_id, flagged, reason):
         if flagged:
             # A comment removed while the check ran gets no report. The unique index
             # allows one open AI report per comment, so a second one is skipped.
-            conn.execute(
+            inserted = conn.execute(
                 """
                 INSERT INTO reports (comment_id, source, reason)
                 SELECT id, 'ai', %s FROM comments WHERE id = %s AND status = 'visible'
@@ -51,3 +52,5 @@ def save_check_result(comment_id, flagged, reason):
                 """,
                 (reason, comment_id),
             )
+            if inserted.rowcount == 1:
+                add_event(conn, None, "report_created", {})

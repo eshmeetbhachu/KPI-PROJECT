@@ -4,6 +4,7 @@ from pydantic import BaseModel
 
 from app.caller import get_caller
 from app.db import get_connection
+from app.services.events import add_event
 
 router = APIRouter()
 
@@ -49,4 +50,6 @@ def report_comment(comment_id: int, report: NewReport, caller=Depends(get_caller
             if comment is None:
                 raise HTTPException(status_code=404, detail="Comment not found")
             raise HTTPException(status_code=409, detail="This comment was removed, so it can't be reported")
+        # An empty nudge: moderator pages reload the queue themselves.
+        add_event(conn, None, "report_created", {})
     return new_report

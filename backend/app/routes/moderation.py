@@ -3,6 +3,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from app.caller import get_moderator
 from app.db import get_connection
 from app.services.ai_review import run_ai_check
+from app.services.events import add_event
 
 router = APIRouter()
 
@@ -60,6 +61,7 @@ def close_open_reports(conn, comment_id, moderator_name):
 def approve_comment(comment_id: int, moderator=Depends(get_moderator)):
     with get_connection() as conn:
         closed = close_open_reports(conn, comment_id, moderator["name"])
+        add_event(conn, None, "reports_resolved", {})
     return {"comment_id": comment_id, "status": "visible", "closed_reports": closed}
 
 
@@ -68,7 +70,13 @@ def remove_comment(comment_id: int, moderator=Depends(get_moderator)):
     # Both statements run in one transaction: if anything fails, neither is saved.
     with get_connection() as conn:
         closed = close_open_reports(conn, comment_id, moderator["name"])
-        conn.execute("UPDATE comments SET status = 'removed' WHERE id = %s", (comment_id,))
+        removed = conn.execute(
+            "UPDATE comments SET status = 'removed' WHERE id = %s RETURNING thread_id",
+            (comment_id,),
+        ).fetchone()
+        # Only the id: the removed author and text must never reach a viewer.
+        add_event(conn, removed["thread_id"], "comment_removed", {"comment_id": comment_id})
+        add_event(conn, None, "reports_resolved", {})
     return {"comment_id": comment_id, "status": "removed", "closed_reports": closed}
 
 
