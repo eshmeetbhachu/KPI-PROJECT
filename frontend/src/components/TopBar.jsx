@@ -1,7 +1,23 @@
-export default function TopBar({ name, role, onNameChange, onRoleChange, onOpenModeration }) {
+export default function TopBar({
+  threads,
+  threadId,
+  name,
+  role,
+  onThreadChange,
+  onNameChange,
+  onRoleChange,
+  onOpenModeration,
+}) {
   return (
     <header className="top-bar">
       <strong>Threads</strong>
+      <select value={threadId ?? ""} onChange={(event) => onThreadChange(Number(event.target.value))}>
+        {threads.map((thread) => (
+          <option key={thread.id} value={thread.id}>
+            {thread.title} ({thread.comment_count})
+          </option>
+        ))}
+      </select>
       <label>
         Viewing as{" "}
         <input
