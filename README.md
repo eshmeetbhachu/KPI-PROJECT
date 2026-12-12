@@ -71,8 +71,10 @@ Run these from the project root.
 
 2. Backend, from `backend/` with the virtual environment active:
    ```
-   uvicorn app.main:app --reload --port 8000
+   uvicorn app.main:app --reload --port 8000 --timeout-graceful-shutdown 3
    ```
+   `--timeout-graceful-shutdown 3` matters: open live streams never end by themselves, so without it
+   a reload or Ctrl+C waits forever for them. With it, the server closes them after 3 seconds and browsers reconnect.
    Check it works:
    - http://127.0.0.1:8000/health should show `{"status":"ok"}`
    - http://127.0.0.1:8000/health/db should show `{"db":1}`
@@ -90,6 +92,17 @@ With the backend running, open http://127.0.0.1:8000/docs to see every endpoint 
 
 Posting is rate limited: at most 5 posts per person in any 60 seconds. To change this, set
 `RATE_LIMIT_POSTS` and `RATE_LIMIT_WINDOW_SECONDS` in `.env` and restart the backend.
+
+## Live updates
+
+New comments, removed comments and moderation changes appear for other viewers without a refresh, using
+Server-Sent Events. Every change writes a row to the `events` table in the same transaction. Each open page keeps
+one stream open (`GET /threads/{id}/events`, or `GET /moderation/events` on the moderation page), and the server
+checks that table for newer events once a second (`EVENTS_POLL_SECONDS`). If the connection drops, the browser
+reconnects by itself and sends the last event id it saw, and the server replays everything after it. Events are kept
+for 24 hours (`EVENTS_KEEP_HOURS`). A viewer away longer than that gets a "reset" and the page reloads the thread.
+The badge next to the title shows "Live" or "Reconnecting...". If your database was created before this feature,
+run `python -m scripts.init_db` once from `backend/` to add the `events` table (it keeps all existing data).
 
 ## AI check
 
