@@ -18,7 +18,7 @@ export default function TopBar({
           </option>
         ))}
       </select>
-      <label>
+      <label className="viewing-as">
         Viewing as{" "}
         <input
           value={name}
@@ -27,7 +27,7 @@ export default function TopBar({
           onChange={(event) => onNameChange(event.target.value)}
         />
       </label>
-      <span>
+      <span className="switch">
         <button className={role === "user" ? "active" : ""} onClick={() => onRoleChange("user")}>
           User
         </button>
@@ -38,8 +38,8 @@ export default function TopBar({
           Moderator
         </button>
       </span>
-      <button onClick={onOpenModeration}>Moderation queue</button>
-      <small>moderators only</small>
+      {role === "moderator" && <button onClick={onOpenModeration}>Moderation queue</button>}
+      {role === "moderator" && <small>moderators only</small>}
     </header>
   );
 }

@@ -42,7 +42,11 @@ export default function ThreadView({ thread }) {
       {comments.map((comment) => (
         <Comment key={comment.id} comment={comment} />
       ))}
-      {hasMore && <button onClick={() => loadComments(nextCursor)}>Load more comments</button>}
+      {hasMore && (
+        <button className="load-more" onClick={() => loadComments(nextCursor)}>
+          Load more comments
+        </button>
+      )}
     </main>
   );
 }

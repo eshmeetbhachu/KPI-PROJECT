@@ -32,7 +32,7 @@ export default function CommentBox({ submitLabel, onPost, onCancel }) {
         <span>
           {text.length} / {MAX_BODY_LENGTH}
         </span>
-        <button disabled={sending || text.trim() === ""} onClick={submit}>
+        <button className="primary" disabled={sending || text.trim() === ""} onClick={submit}>
           {submitLabel}
         </button>
         {onCancel && <button onClick={onCancel}>Cancel</button>}

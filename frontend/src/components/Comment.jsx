@@ -56,10 +56,12 @@ export default function Comment({ comment }) {
         </>
       )}
       <div className="actions">
-        {!removed && <button onClick={() => setReplying(true)}>Reply</button>}
-        {!removed && <button>Report</button>}
+        {!removed && <button className="link-button" onClick={() => setReplying(true)}>Reply</button>}
+        {!removed && <button className="link-button">Report</button>}
         {replies.length === 0 && hasMore && (
-          <button onClick={loadReplies}>Show {replyLabel(replyCount)}</button>
+          <button className="link-button" onClick={loadReplies}>
+            Show {replyLabel(replyCount)}
+          </button>
         )}
         {replies.length > 0 && <span>{replyLabel(replyCount)}</span>}
       </div>
@@ -73,7 +75,7 @@ export default function Comment({ comment }) {
             <Comment key={reply.id} comment={reply} />
           ))}
           {hasMore && (
-            <button onClick={loadReplies}>
+            <button className="load-more" onClick={loadReplies}>
               Load more replies ({replyCount - replies.length} left)
             </button>
           )}
