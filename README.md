@@ -91,6 +91,22 @@ With the backend running, open http://127.0.0.1:8000/docs to see every endpoint 
 Posting is rate limited: at most 5 posts per person in any 60 seconds. To change this, set
 `RATE_LIMIT_POSTS` and `RATE_LIMIT_WINDOW_SECONDS` in `.env` and restart the backend.
 
+## AI check
+
+Every new comment and reply is checked for spam and abuse in the background, so posting is never slowed down.
+A flagged comment stays visible and goes into the moderation queue as "AI flagged: <reason>".
+
+- **With a key:** the check uses Google Gemini (free tier). Get a free key at https://aistudio.google.com/apikey
+  (sign in with a Google account, then "Create API key"), and put it in `.env` as `GEMINI_API_KEY=...`.
+  The model is set by `GEMINI_MODEL` (default `gemini-3.1-flash-lite`). Never commit the key; `.env` is ignored by git.
+- **Without a key:** the app still runs and uses a small fake checker that flags comments containing
+  "buy now", "free money" or "http://".
+- When the backend starts, it prints one line saying which checker is active, e.g. `AI check: Gemini (gemini-3.1-flash-lite)`.
+- Gemini gets `AI_CHECK_TIMEOUT_SECONDS` (default 10) to answer and `AI_CHECK_RETRIES` (default 1) extra tries.
+  After that, or on any error such as the free-tier limit (429), the check is marked failed. Moderators see failed checks
+  under the queue and can click "Check again".
+- Tests always use the fake checker and never call Gemini.
+
 ## Tests
 
 The database must be running and the tables created. From `backend/`, with the virtual environment active:
