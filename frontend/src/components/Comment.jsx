@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { getReplies } from "../api.js";
+import { getReplies, postReply } from "../api.js";
 import { appendNew } from "../lists.js";
+import CommentBox from "./CommentBox.jsx";
 
 export default function Comment({ comment }) {
   const [replies, setReplies] = useState([]);
@@ -9,6 +10,7 @@ export default function Comment({ comment }) {
   // True while some replies are not on screen yet.
   const [hasMore, setHasMore] = useState(comment.reply_count > 0);
   const [error, setError] = useState("");
+  const [replying, setReplying] = useState(false);
 
   function loadReplies() {
     getReplies(comment.id, nextCursor)
@@ -20,6 +22,24 @@ export default function Comment({ comment }) {
       .catch((loadError) => setError(loadError.message));
   }
 
+  // A new reply goes at the end only when every reply is already on screen.
+  // Otherwise only the count changes, and "Load more" fetches it later in the right order.
+  function addReply(reply) {
+    if (replies.some((shown) => shown.id === reply.id)) {
+      return;
+    }
+    if (!hasMore) {
+      setReplies((shown) => appendNew(shown, [reply]));
+    }
+    setReplyCount((count) => count + 1);
+  }
+
+  async function sendReply(body) {
+    const reply = await postReply(comment.id, body);
+    addReply(reply);
+    setReplying(false);
+  }
+
   return (
     <div className="comment">
       <p className="meta">
@@ -27,13 +47,16 @@ export default function Comment({ comment }) {
       </p>
       <p>{comment.body}</p>
       <div className="actions">
-        <button>Reply</button>
+        <button onClick={() => setReplying(true)}>Reply</button>
         <button>Report</button>
         {replies.length === 0 && hasMore && (
           <button onClick={loadReplies}>Show {replyLabel(replyCount)}</button>
         )}
         {replies.length > 0 && <span>{replyLabel(replyCount)}</span>}
       </div>
+      {replying && (
+        <CommentBox submitLabel="Post reply" onPost={sendReply} onCancel={() => setReplying(false)} />
+      )}
       {error && <p className="error">{error}</p>}
       {replies.length > 0 && (
         <div className="replies">
