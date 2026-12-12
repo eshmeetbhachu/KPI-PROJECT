@@ -11,6 +11,8 @@ export default function App() {
   const [threads, setThreads] = useState([]);
   const [threadId, setThreadId] = useState(null);
   const [error, setError] = useState("");
+  // Bumped after a live "reset", so the thread view starts again from scratch.
+  const [resetCount, setResetCount] = useState(0);
 
   useEffect(() => {
     saveCaller(name, role);
@@ -56,8 +58,14 @@ export default function App() {
       />
       {error && <p className="error">{error}</p>}
       {page === "moderation" && <ModerationView role={role} onViewThread={openThread} onBack={() => setPage("thread")} />}
-      {/* key makes React start a fresh ThreadView whenever the thread changes. */}
-      {page === "thread" && thread && <ThreadView key={thread.id} thread={thread} />}
+      {/* key makes React start a fresh ThreadView whenever the thread changes or a reset arrives. */}
+      {page === "thread" && thread && (
+        <ThreadView
+          key={`${thread.id}-${resetCount}`}
+          thread={thread}
+          onReset={() => setResetCount((count) => count + 1)}
+        />
+      )}
     </div>
   );
 }

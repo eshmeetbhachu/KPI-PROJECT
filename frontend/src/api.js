@@ -98,3 +98,31 @@ export function getFailedChecks() {
 export function recheckComment(commentId) {
   return request(`/moderation/comments/${commentId}/recheck`, { method: "POST" });
 }
+
+export function getLatestEventId(threadId) {
+  return request(`/threads/${threadId}/events/latest`);
+}
+
+// EventSource reconnects by itself and then sends Last-Event-ID, so the server replays what was missed.
+// It cannot send our name headers, which is why the streams carry nothing private.
+export function openThreadStream(threadId, afterId, { onOpen, onError, onEvent }) {
+  const stream = new EventSource(`${API_URL}/threads/${threadId}/events?after=${afterId}`);
+  listenFor(stream, ["comment_created", "comment_removed", "reset"], onEvent);
+  stream.onopen = onOpen;
+  stream.onerror = onError;
+  return stream;
+}
+
+export function openModerationStream({ onOpen, onError, onNudge }) {
+  const stream = new EventSource(`${API_URL}/moderation/events`);
+  listenFor(stream, ["report_created", "reports_resolved"], onNudge);
+  stream.onopen = onOpen;
+  stream.onerror = onError;
+  return stream;
+}
+
+function listenFor(stream, types, onEvent) {
+  for (const type of types) {
+    stream.addEventListener(type, (message) => onEvent(type, JSON.parse(message.data)));
+  }
+}

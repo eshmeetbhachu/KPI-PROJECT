@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getReplies, postReply } from "../api.js";
 import { appendNew } from "../lists.js";
 import CommentBox from "./CommentBox.jsx";
 import ReportBox from "./ReportBox.jsx";
 
-export default function Comment({ comment }) {
+export default function Comment({ comment, live }) {
   const [replies, setReplies] = useState([]);
   const [replyCount, setReplyCount] = useState(comment.reply_count);
   const [nextCursor, setNextCursor] = useState(null);
@@ -14,6 +14,10 @@ export default function Comment({ comment }) {
   const [replying, setReplying] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [reported, setReported] = useState(false);
+  // Set by a live comment_removed event; a comment loaded as removed already has its status.
+  const [removedLive, setRemovedLive] = useState(false);
+  // Every reply id counted so far. My own reply comes twice: from the POST and from the stream.
+  const countedIds = useRef(new Set());
 
   function loadReplies() {
     getReplies(comment.id, nextCursor)
@@ -28,9 +32,10 @@ export default function Comment({ comment }) {
   // A new reply goes at the end only when every reply is already on screen.
   // Otherwise only the count changes, and "Load more" fetches it later in the right order.
   function addReply(reply) {
-    if (replies.some((shown) => shown.id === reply.id)) {
+    if (countedIds.current.has(reply.id) || replies.some((shown) => shown.id === reply.id)) {
       return;
     }
+    countedIds.current.add(reply.id);
     if (!hasMore) {
       setReplies((shown) => appendNew(shown, [reply]));
     }
@@ -43,8 +48,24 @@ export default function Comment({ comment }) {
     setReplying(false);
   }
 
-  // The API sends no author or body for a removed comment, only its status.
-  const removed = comment.status === "removed";
+  function handleLiveEvent(type, data) {
+    if (type === "comment_created") {
+      addReply(data);
+    } else if (type === "comment_removed") {
+      setRemovedLive(true);
+      setReplying(false);
+      setReporting(false);
+    }
+  }
+
+  // Registered again after every render, so ThreadView always calls the version with fresh state.
+  useEffect(() => {
+    live.set(comment.id, handleLiveEvent);
+    return () => live.delete(comment.id);
+  });
+
+  // When removed, the author and text are not drawn, whatever the comment object still holds.
+  const removed = comment.status === "removed" || removedLive;
 
   return (
     <div className="comment">
@@ -76,7 +97,7 @@ export default function Comment({ comment }) {
       {replying && (
         <CommentBox submitLabel="Post reply" onPost={sendReply} onCancel={() => setReplying(false)} />
       )}
-      {reporting && (
+      {reporting && !removed && (
         <ReportBox
           commentId={comment.id}
           onReported={() => {
@@ -90,7 +111,7 @@ export default function Comment({ comment }) {
       {replies.length > 0 && (
         <div className="replies">
           {replies.map((reply) => (
-            <Comment key={reply.id} comment={reply} />
+            <Comment key={reply.id} comment={reply} live={live} />
           ))}
           {hasMore && (
             <button className="load-more" onClick={loadReplies}>

@@ -59,6 +59,12 @@ h1 {
   font-weight: 600;
 }
 
+/* "Connecting..." and "Reconnecting...": the same badge, in grey. */
+.live.offline {
+  background: #f2f4f7;
+  color: #5b6470;
+}
+
 .hint {
   color: #5b6470;
   font-size: 14px;
