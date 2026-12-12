@@ -82,6 +82,7 @@ Run these from the project root.
    npm run dev
    ```
    Open http://localhost:5173. Type a name in "Viewing as", pick a thread, and post.
+   To moderate, click Report on a comment, then switch to Moderator and open "Moderation queue" to approve or remove it.
 
 ## Try the API
 
