@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.db import get_connection
-from app.routes import comments, reports, threads
+from app.routes import comments, moderation, reports, threads
 
 app = FastAPI()
 
@@ -15,6 +15,7 @@ app.add_middleware(
 )
 
 app.include_router(comments.router)
+app.include_router(moderation.router)
 app.include_router(reports.router)
 app.include_router(threads.router)
 

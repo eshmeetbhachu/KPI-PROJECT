@@ -1,4 +1,4 @@
-from fastapi import Header, HTTPException
+from fastapi import Depends, Header, HTTPException
 
 MAX_NAME_LENGTH = 30
 
@@ -17,3 +17,10 @@ def get_caller(
             detail=f"X-User-Name must be at most {MAX_NAME_LENGTH} characters",
         )
     return {"name": name, "is_moderator": x_user_role == "moderator"}
+
+
+# Used by every moderation route, so the role is checked on the server, not only in the UI.
+def get_moderator(caller=Depends(get_caller)):
+    if not caller["is_moderator"]:
+        raise HTTPException(status_code=403, detail="Moderators only")
+    return caller
