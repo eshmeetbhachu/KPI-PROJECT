@@ -1,12 +1,16 @@
 # Discussion Threads & Moderation Console
 
-## Requirements
+## Prerequisites
 
 - Git
 - Docker Desktop (for PostgreSQL), running
 - Python 3.11 or newer
 - Node.js 20 or newer
-- Free ports: 5433 (database), 8000 (backend), 5173 (frontend). The frontend always calls the backend on port 8000.
+- Free ports: 5433 (database), 8000 (backend), 5173 (frontend). The frontend always calls the backend on port 8000,
+  and the backend only accepts requests from a page on port 5173.
+  - If 5433 is busy, `docker compose up -d` fails with "port is already allocated". Change `"5433:5432"` in
+    `docker-compose.yml` to a free port, for example `"5434:5432"`, and use the same port in `DATABASE_URL` in `.env`.
+  - If 5173 or 8000 is busy, stop the program using it first; the frontend refuses to start on another port.
 
 ## Environment variables
 
