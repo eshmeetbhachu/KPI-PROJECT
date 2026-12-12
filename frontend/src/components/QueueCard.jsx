@@ -25,7 +25,7 @@ export default function QueueCard({ item, onApprove, onRemove, onViewThread }) {
   );
 }
 
-// AI reports have no reporter; they arrive in Phase 7.
+// AI reports have no reporter, only the reason the AI gave.
 function reportLabel(report) {
   if (report.source === "ai") {
     return `AI flagged: ${report.reason}`;

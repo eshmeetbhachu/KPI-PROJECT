@@ -21,7 +21,7 @@ def run_ai_check(comment_id, body):
 
 
 def check_with_retry(body):
-    for attempt in range(AI_CHECK_RETRIES + 1):
+    for _ in range(AI_CHECK_RETRIES + 1):
         try:
             return check_comment(body)
         except AICheckFailed as error:
