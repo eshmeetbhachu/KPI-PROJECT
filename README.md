@@ -2,9 +2,30 @@
 
 ## Requirements
 
-- Docker Desktop (for PostgreSQL)
+- Git
+- Docker Desktop (for PostgreSQL), running
 - Python 3.11 or newer
 - Node.js 20 or newer
+- Free ports: 5433 (database), 8000 (backend), 5173 (frontend). The frontend always calls the backend on port 8000.
+
+## Environment variables
+
+All settings are read from `.env` in the project root. Only `DATABASE_URL` is required; the example value matches
+`docker-compose.yml`. The others have defaults.
+
+| Variable | Default | What it does |
+|---|---|---|
+| `DATABASE_URL` | (required) | PostgreSQL connection string |
+| `RATE_LIMIT_POSTS` | 5 | Most posts one person may make in the window |
+| `RATE_LIMIT_WINDOW_SECONDS` | 60 | Length of the rate-limit window |
+| `GEMINI_API_KEY` | empty | Empty means mock mode (see "AI check") |
+| `GEMINI_MODEL` | gemini-3.1-flash-lite | Gemini model used for the check |
+| `AI_CHECK_TIMEOUT_SECONDS` | 10 | How long to wait for Gemini |
+| `AI_CHECK_RETRIES` | 1 | Extra tries before the check counts as failed |
+| `EVENTS_POLL_SECONDS` | 1 | How often each live stream checks for new events |
+| `EVENTS_KEEP_HOURS` | 24 | How long events are kept for reconnecting viewers |
+
+Restart the backend after changing `.env`.
 
 ## Setup
 
@@ -104,7 +125,7 @@ for 24 hours (`EVENTS_KEEP_HOURS`). A viewer away longer than that gets a "reset
 The badge next to the title shows "Live" or "Reconnecting...". If your database was created before this feature,
 run `python -m scripts.init_db` once from `backend/` to add the `events` table (it keeps all existing data).
 
-## AI check
+## AI check and mock mode
 
 Every new comment and reply is checked for spam and abuse in the background, so posting is never slowed down.
 A flagged comment stays visible and goes into the moderation queue as "AI flagged: <reason>".
@@ -112,8 +133,9 @@ A flagged comment stays visible and goes into the moderation queue as "AI flagge
 - **With a key:** the check uses Google Gemini (free tier). Get a free key at https://aistudio.google.com/apikey
   (sign in with a Google account, then "Create API key"), and put it in `.env` as `GEMINI_API_KEY=...`.
   The model is set by `GEMINI_MODEL` (default `gemini-3.1-flash-lite`). Never commit the key; `.env` is ignored by git.
-- **Without a key:** the app still runs and uses a small fake checker that flags comments containing
-  "buy now", "free money" or "http://".
+- **Mock mode (no key):** leave `GEMINI_API_KEY` empty. The app then uses a small fake checker that flags comments
+  containing "buy now", "free money" or "http://", and nothing leaves your machine. This is the default in
+  `.env.example`, so the app works without any account.
 - When the backend starts, it prints one line saying which checker is active, e.g. `AI check: Gemini (gemini-3.1-flash-lite)`.
 - Gemini gets `AI_CHECK_TIMEOUT_SECONDS` (default 10) to answer and `AI_CHECK_RETRIES` (default 1) extra tries.
   After that, or on any error such as the free-tier limit (429), the check is marked failed. Moderators see failed checks
@@ -132,3 +154,6 @@ Each test makes its own thread and deletes it afterwards, so your data is not ch
 
 - Backend and frontend: press `Ctrl+C` in their terminals.
 - Database: `docker compose down` (your data is kept in a Docker volume).
+
+## Assumptions
+
