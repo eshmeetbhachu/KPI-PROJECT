@@ -10,7 +10,7 @@
   and the backend only accepts requests from a page on port 5173.
   - If 5433 is busy, `docker compose up -d` fails with "port is already allocated". Change `"5433:5432"` in
     `docker-compose.yml` to a free port, for example `"5434:5432"`, and use the same port in `DATABASE_URL` in `.env`.
-  - If 5173 or 8000 is busy, stop the program using it first; the frontend refuses to start on another port.
+  
 
 ## Environment variables
 
@@ -160,4 +160,11 @@ Each test makes its own thread and deletes it afterwards, so your data is not ch
 - Database: `docker compose down` (your data is kept in a Docker volume).
 
 ## Assumptions
+
+- There is no real login. Anyone can type any name and choose "moderator", and the server trusts the name and role the browser sends.
+- Names are plain English text of up to 30 characters, and one name counts as one person, so the rate limit can be avoided by changing the name.
+- The app runs as one server process. The rate limiter keeps its counts in memory, so it would not count correctly across several servers.
+- There are two threads created by the seed script, and no way to create a new thread, because the brief did not ask for it.
+- The AI check uses Gemini's free tier, and comment text is sent to Google when it is on. Without an API key, a simple word-list checker runs instead.
+- Everything is meant to run locally: Postgres in Docker, the backend on port 8000 and the frontend on port 5173.
 
