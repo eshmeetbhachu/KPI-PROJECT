@@ -47,7 +47,7 @@ export default function App() {
         onOpenModeration={() => setPage("moderation")}
       />
       {error && <p className="error">{error}</p>}
-      {page === "moderation" && <ModerationView role={role} />}
+      {page === "moderation" && <ModerationView role={role} onViewThread={openThread} />}
       {/* key makes React start a fresh ThreadView whenever the thread changes. */}
       {page === "thread" && thread && <ThreadView key={thread.id} thread={thread} />}
     </div>
