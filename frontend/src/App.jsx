@@ -27,6 +27,14 @@ export default function App() {
       .catch((loadError) => setError(loadError.message));
   }, []);
 
+  // The moderation page is for moderators only, so switching to user leaves it.
+  function changeRole(newRole) {
+    setRole(newRole);
+    if (newRole !== "moderator") {
+      setPage("thread");
+    }
+  }
+
   function openThread(id) {
     setThreadId(id);
     setPage("thread");
@@ -43,11 +51,11 @@ export default function App() {
         role={role}
         onThreadChange={openThread}
         onNameChange={setName}
-        onRoleChange={setRole}
+        onRoleChange={changeRole}
         onOpenModeration={() => setPage("moderation")}
       />
       {error && <p className="error">{error}</p>}
-      {page === "moderation" && <ModerationView role={role} onViewThread={openThread} />}
+      {page === "moderation" && <ModerationView role={role} onViewThread={openThread} onBack={() => setPage("thread")} />}
       {/* key makes React start a fresh ThreadView whenever the thread changes. */}
       {page === "thread" && thread && <ThreadView key={thread.id} thread={thread} />}
     </div>

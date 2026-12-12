@@ -3,7 +3,7 @@ import { approveComment, getModerationQueue, removeComment } from "../api.js";
 import FailedChecks from "./FailedChecks.jsx";
 import QueueCard from "./QueueCard.jsx";
 
-export default function ModerationView({ role, onViewThread }) {
+export default function ModerationView({ role, onViewThread, onBack }) {
   const [items, setItems] = useState(null);
   const [alreadyHandled, setAlreadyHandled] = useState(false);
   const [error, setError] = useState("");
@@ -47,6 +47,9 @@ export default function ModerationView({ role, onViewThread }) {
 
   return (
     <main>
+      <button className="link-button" onClick={onBack}>
+        Back to threads
+      </button>
       <div className="title-row">
         <h1>Moderation queue</h1>
         <span className="live">Live</span>
