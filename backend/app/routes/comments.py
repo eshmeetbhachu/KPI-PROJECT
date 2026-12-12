@@ -41,9 +41,13 @@ def list_comments(thread_id: int, before: int | None = None):
         if thread is None:
             raise HTTPException(status_code=404, detail="Thread not found")
         # Newest first. "before" is the last id the client has; no cursor means the first page.
+        # Removed comments keep their row, but their author and body never leave the server.
         rows = conn.execute(
             """
-            SELECT c.id, c.thread_id, c.parent_id, c.author, c.body, c.status, c.created_at,
+            SELECT c.id, c.thread_id, c.parent_id,
+                   CASE WHEN c.status = 'removed' THEN NULL ELSE c.author END AS author,
+                   CASE WHEN c.status = 'removed' THEN NULL ELSE c.body END AS body,
+                   c.status, c.created_at,
                    (SELECT COUNT(*) FROM comments r WHERE r.parent_id = c.id) AS reply_count
             FROM comments c
             WHERE c.thread_id = %(thread_id)s
@@ -64,9 +68,13 @@ def list_replies(comment_id: int, after: int | None = None):
         if parent is None:
             raise HTTPException(status_code=404, detail="Comment not found")
         # Oldest first, so a conversation reads in order. "after" is the last id the client has.
+        # Removed comments keep their row, but their author and body never leave the server.
         rows = conn.execute(
             """
-            SELECT c.id, c.thread_id, c.parent_id, c.author, c.body, c.status, c.created_at,
+            SELECT c.id, c.thread_id, c.parent_id,
+                   CASE WHEN c.status = 'removed' THEN NULL ELSE c.author END AS author,
+                   CASE WHEN c.status = 'removed' THEN NULL ELSE c.body END AS body,
+                   c.status, c.created_at,
                    (SELECT COUNT(*) FROM comments r WHERE r.parent_id = c.id) AS reply_count
             FROM comments c
             WHERE c.parent_id = %(parent_id)s
