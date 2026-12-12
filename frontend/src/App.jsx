@@ -1,14 +1,27 @@
 import { useEffect, useState } from "react";
-import { getHealth } from "./api.js";
+import { loadCaller, saveCaller } from "./api.js";
+import ModerationView from "./components/ModerationView.jsx";
+import TopBar from "./components/TopBar.jsx";
 
 export default function App() {
-  const [status, setStatus] = useState("checking...");
+  const [name, setName] = useState(() => loadCaller().name);
+  const [role, setRole] = useState(() => loadCaller().role);
+  const [page, setPage] = useState("thread");
 
   useEffect(() => {
-    getHealth()
-      .then((data) => setStatus(data.status))
-      .catch((error) => setStatus(`error: ${error.message}`));
-  }, []);
+    saveCaller(name, role);
+  }, [name, role]);
 
-  return <p>Backend status: {status}</p>;
+  return (
+    <div className="app">
+      <TopBar
+        name={name}
+        role={role}
+        onNameChange={setName}
+        onRoleChange={setRole}
+        onOpenModeration={() => setPage("moderation")}
+      />
+      {page === "moderation" ? <ModerationView role={role} /> : <p>Thread view comes next.</p>}
+    </div>
+  );
 }
