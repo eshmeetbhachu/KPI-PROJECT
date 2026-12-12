@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getComments } from "../api.js";
 import { appendNew } from "../lists.js";
+import Comment from "./Comment.jsx";
 
 export default function ThreadView({ thread }) {
   const [comments, setComments] = useState([]);
@@ -30,13 +31,9 @@ export default function ThreadView({ thread }) {
       </div>
       <p className="hint">Top-level comments newest first. Replies oldest first.</p>
       {error && <p className="error">{error}</p>}
-      <ul>
-        {comments.map((comment) => (
-          <li key={comment.id}>
-            <b>{comment.author}</b>: {comment.body}
-          </li>
-        ))}
-      </ul>
+      {comments.map((comment) => (
+        <Comment key={comment.id} comment={comment} />
+      ))}
     </main>
   );
 }

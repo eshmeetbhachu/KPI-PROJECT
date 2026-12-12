@@ -9,3 +9,9 @@ button { cursor: pointer; }
 .live { font-size: 12px; border: 1px solid #999; border-radius: 10px; padding: 2px 8px; color: #666; }
 .hint { color: #666; font-size: 14px; }
 .error { color: #b00020; }
+
+.comment { margin: 12px 0; }
+.comment p { margin: 4px 0; }
+.meta span { color: #666; font-size: 13px; }
+.actions { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+.replies { margin-left: 12px; padding-left: 12px; border-left: 2px solid #ddd; }
