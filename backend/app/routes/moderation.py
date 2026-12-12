@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 
 from app.caller import get_moderator
 from app.db import get_connection
@@ -34,3 +34,38 @@ def get_queue(moderator=Depends(get_moderator)):
             """,
             (QUEUE_LIMIT,),
         ).fetchall()
+
+
+# Two moderators at once: the second UPDATE waits for the first one's row locks,
+# then sees resolved_at is set and closes nothing, so only one of them succeeds.
+def close_open_reports(conn, comment_id, moderator_name):
+    closed = conn.execute(
+        """
+        UPDATE reports SET resolved_at = now(), resolved_by = %s
+        WHERE comment_id = %s AND resolved_at IS NULL
+        RETURNING id
+        """,
+        (moderator_name, comment_id),
+    ).fetchall()
+    if not closed:
+        comment = conn.execute("SELECT id FROM comments WHERE id = %s", (comment_id,)).fetchone()
+        if comment is None:
+            raise HTTPException(status_code=404, detail="Comment not found")
+        raise HTTPException(status_code=409, detail="Already handled by another moderator")
+    return len(closed)
+
+
+@router.post("/moderation/comments/{comment_id}/approve")
+def approve_comment(comment_id: int, moderator=Depends(get_moderator)):
+    with get_connection() as conn:
+        closed = close_open_reports(conn, comment_id, moderator["name"])
+    return {"comment_id": comment_id, "status": "visible", "closed_reports": closed}
+
+
+@router.post("/moderation/comments/{comment_id}/remove")
+def remove_comment(comment_id: int, moderator=Depends(get_moderator)):
+    # Both statements run in one transaction: if anything fails, neither is saved.
+    with get_connection() as conn:
+        closed = close_open_reports(conn, comment_id, moderator["name"])
+        conn.execute("UPDATE comments SET status = 'removed' WHERE id = %s", (comment_id,))
+    return {"comment_id": comment_id, "status": "removed", "closed_reports": closed}
