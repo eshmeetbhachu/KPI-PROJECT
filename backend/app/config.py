@@ -17,3 +17,7 @@ GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.1-flash-lite")
 AI_CHECK_TIMEOUT_SECONDS = float(os.environ.get("AI_CHECK_TIMEOUT_SECONDS", "10"))
 AI_CHECK_RETRIES = int(os.environ.get("AI_CHECK_RETRIES", "1"))
+
+# Live updates: how often each open stream checks for new events, and how long events are kept.
+EVENTS_POLL_SECONDS = float(os.environ.get("EVENTS_POLL_SECONDS", "1"))
+EVENTS_KEEP_HOURS = int(os.environ.get("EVENTS_KEEP_HOURS", "24"))

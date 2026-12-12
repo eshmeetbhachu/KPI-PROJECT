@@ -26,6 +26,7 @@ def thread_id():
         ).fetchone()
     yield row["id"]
     with get_connection() as conn:
+        conn.execute("DELETE FROM events WHERE thread_id = %s", (row["id"],))
         # Reports point at comments, so they have to go first.
         conn.execute(
             "DELETE FROM reports WHERE comment_id IN (SELECT id FROM comments WHERE thread_id = %s)",
