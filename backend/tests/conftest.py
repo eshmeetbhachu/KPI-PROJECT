@@ -3,6 +3,13 @@ from fastapi.testclient import TestClient
 
 from app.db import get_connection
 from app.main import app
+from app.services import ai_check
+
+
+# Tests never call the real Gemini API, even when .env has a key: the fake checker is used.
+@pytest.fixture(autouse=True)
+def fake_ai_checker(monkeypatch):
+    monkeypatch.setattr(ai_check, "GEMINI_API_KEY", "")
 
 
 @pytest.fixture
