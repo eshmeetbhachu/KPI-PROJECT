@@ -1,0 +1,88 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from app.db import get_connection
+from app.main import app
+
+HEADERS = {"X-User-Name": "tester"}
+
+
+@pytest.fixture
+def client():
+    return TestClient(app)
+
+
+# Each test gets its own new thread, deleted again afterwards.
+@pytest.fixture
+def thread_id():
+    with get_connection() as conn:
+        row = conn.execute(
+            "INSERT INTO threads (title) VALUES ('test thread') RETURNING id"
+        ).fetchone()
+    yield row["id"]
+    with get_connection() as conn:
+        # One statement may delete comments that point at each other.
+        conn.execute("DELETE FROM comments WHERE thread_id = %s", (row["id"],))
+        conn.execute("DELETE FROM threads WHERE id = %s", (row["id"],))
+
+
+def post_comment(client, thread_id, body):
+    return client.post(f"/threads/{thread_id}/comments", json={"body": body}, headers=HEADERS)
+
+
+def post_reply(client, parent_id, body):
+    return client.post(f"/comments/{parent_id}/replies", json={"body": body}, headers=HEADERS)
+
+
+def test_replies_nest_five_levels_deep(client, thread_id):
+    chain = [post_comment(client, thread_id, "level 0").json()["id"]]
+    for level in range(1, 6):
+        response = post_reply(client, chain[-1], f"level {level}")
+        assert response.status_code == 201
+        chain.append(response.json()["id"])
+
+    # Walk back down through the API: each level has exactly one reply, the next one.
+    for level in range(1, 6):
+        replies = client.get(f"/comments/{chain[level - 1]}/replies").json()["comments"]
+        assert [reply["id"] for reply in replies] == [chain[level]]
+        assert replies[0]["body"] == f"level {level}"
+        assert replies[0]["thread_id"] == thread_id
+    assert client.get(f"/comments/{chain[5]}/replies").json()["comments"] == []
+
+
+def test_paging_through_50_replies_has_no_repeats_or_gaps(client, thread_id):
+    parent_id = post_comment(client, thread_id, "popular").json()["id"]
+    created_ids = [post_reply(client, parent_id, f"reply {n}").json()["id"] for n in range(50)]
+
+    seen_ids = []
+    after = None
+    pages = 0
+    while True:
+        params = {} if after is None else {"after": after}
+        page = client.get(f"/comments/{parent_id}/replies", params=params).json()
+        seen_ids += [comment["id"] for comment in page["comments"]]
+        pages += 1
+        assert pages <= 5, "more pages than 50 replies should need"
+        if not page["has_more"]:
+            break
+        after = page["next_cursor"]
+
+    # Same ids in the same order: nothing repeated and nothing skipped.
+    assert seen_ids == created_ids
+    assert pages == 5
+    assert page["next_cursor"] is None
+
+
+def test_empty_comment_is_rejected(client, thread_id):
+    response = post_comment(client, thread_id, "   ")
+    assert response.status_code == 422
+    assert client.get(f"/threads/{thread_id}/comments").json()["comments"] == []
+
+
+def test_reply_to_missing_parent_is_rejected(client):
+    with get_connection() as conn:
+        missing_id = conn.execute(
+            "SELECT COALESCE(MAX(id), 0) + 1 AS id FROM comments"
+        ).fetchone()["id"]
+    response = post_reply(client, missing_id, "hello?")
+    assert response.status_code == 404
