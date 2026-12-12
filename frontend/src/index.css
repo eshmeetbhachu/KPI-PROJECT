@@ -17,3 +17,4 @@ button { cursor: pointer; }
 .replies { margin-left: 12px; padding-left: 12px; border-left: 2px solid #ddd; }
 .comment-box textarea { width: 100%; min-height: 60px; box-sizing: border-box; }
 .removed { border: 1px dashed #aaa; color: #777; padding: 6px 8px; }
+.banner { background: #fff3cd; border: 1px solid #e0c060; padding: 8px; }

@@ -37,7 +37,18 @@ export default function CommentBox({ submitLabel, onPost, onCancel }) {
         </button>
         {onCancel && <button onClick={onCancel}>Cancel</button>}
       </div>
-      {error && <p className="error">{error.message}</p>}
+      {error && error.status === 429 && (
+        <p className="banner" role="alert">
+          You are posting too fast. Try again in {secondsToWait(error.message)} seconds.
+        </p>
+      )}
+      {error && error.status !== 429 && <p className="error">{error.message}</p>}
     </div>
   );
+}
+
+// The number is read from the message, because the browser hides the Retry-After header.
+function secondsToWait(message) {
+  const match = message.match(/\d+/);
+  return match ? match[0] : "a few";
 }
