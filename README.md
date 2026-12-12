@@ -81,7 +81,7 @@ Run these from the project root.
    ```
    npm run dev
    ```
-   Open http://localhost:5173. The page should say `Backend status: ok`.
+   Open http://localhost:5173. Type a name in "Viewing as", pick a thread, and post.
 
 ## Try the API
 
