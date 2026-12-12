@@ -53,7 +53,13 @@ Run these from the project root.
    ```
    To start again with an empty database: `docker compose down -v`, then `docker compose up -d` and run this again.
 
-5. Set up the frontend (in a second terminal, from the project root).
+5. Add test data: 2 threads, a reply chain 5 levels deep and a comment with 50 replies.
+   Safe to run again; it does nothing if the data is already there.
+   ```
+   python -m scripts.seed
+   ```
+
+6. Set up the frontend (in a second terminal, from the project root).
    ```
    cd frontend
    npm install
@@ -76,6 +82,18 @@ Run these from the project root.
    npm run dev
    ```
    Open http://localhost:5173. The page should say `Backend status: ok`.
+
+## Try the API
+
+With the backend running, open http://127.0.0.1:8000/docs to see every endpoint and send requests from the browser.
+
+## Tests
+
+The database must be running and the tables created. From `backend/`, with the virtual environment active:
+```
+python -m pytest -v
+```
+Each test makes its own thread and deletes it afterwards, so your data is not changed.
 
 ## Stop
 
