@@ -6,8 +6,16 @@ from fastapi.testclient import TestClient
 from app.db import get_connection
 from app.main import app
 from app.routes.comments import PAGE_SIZE
+from app.services import rate_limiter
 
 HEADERS = {"X-User-Name": "tester"}
+
+
+# These tests post many comments as one user to test nesting and paging, not speed.
+@pytest.fixture(autouse=True)
+def no_rate_limit(monkeypatch):
+    monkeypatch.setattr(rate_limiter, "RATE_LIMIT_POSTS", math.inf)
+    rate_limiter.reset()
 
 
 @pytest.fixture
