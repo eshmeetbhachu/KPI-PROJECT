@@ -87,6 +87,9 @@ Run these from the project root.
 
 With the backend running, open http://127.0.0.1:8000/docs to see every endpoint and send requests from the browser.
 
+Posting is rate limited: at most 5 posts per person in any 60 seconds. To change this, set
+`RATE_LIMIT_POSTS` and `RATE_LIMIT_WINDOW_SECONDS` in `.env` and restart the backend.
+
 ## Tests
 
 The database must be running and the tables created. From `backend/`, with the virtual environment active:
