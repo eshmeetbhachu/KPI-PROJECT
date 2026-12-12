@@ -40,15 +40,24 @@ export default function Comment({ comment }) {
     setReplying(false);
   }
 
+  // The API sends no author or body for a removed comment, only its status.
+  const removed = comment.status === "removed";
+
   return (
     <div className="comment">
-      <p className="meta">
-        <b>{comment.author}</b> <span>{timeAgo(comment.created_at)}</span>
-      </p>
-      <p>{comment.body}</p>
+      {removed ? (
+        <p className="removed">[removed by moderator]</p>
+      ) : (
+        <>
+          <p className="meta">
+            <b>{comment.author}</b> <span>{timeAgo(comment.created_at)}</span>
+          </p>
+          <p>{comment.body}</p>
+        </>
+      )}
       <div className="actions">
-        <button onClick={() => setReplying(true)}>Reply</button>
-        <button>Report</button>
+        {!removed && <button onClick={() => setReplying(true)}>Reply</button>}
+        {!removed && <button>Report</button>}
         {replies.length === 0 && hasMore && (
           <button onClick={loadReplies}>Show {replyLabel(replyCount)}</button>
         )}
