@@ -1,10 +1,15 @@
+import logging
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.db import get_connection
 from app.routes import comments, moderation, reports, threads
+from app.services.ai_check import checker_name
 
 app = FastAPI()
+
+logging.getLogger("uvicorn.error").info(f"AI check: {checker_name()}")
 
 # The Vite dev server runs on a different port, so the browser needs CORS to allow it.
 app.add_middleware(

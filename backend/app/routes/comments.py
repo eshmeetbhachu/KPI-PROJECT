@@ -1,10 +1,11 @@
 import time
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel
 
 from app.caller import get_caller
 from app.db import get_connection
+from app.services.ai_review import run_ai_check
 from app.services.rate_limiter import check_rate_limit
 
 router = APIRouter()
@@ -101,7 +102,7 @@ def list_replies(comment_id: int, after: int | None = None):
 
 
 @router.post("/threads/{thread_id}/comments", status_code=201)
-def post_comment(thread_id: int, comment: NewComment, caller=Depends(get_caller)):
+def post_comment(thread_id: int, comment: NewComment, background_tasks: BackgroundTasks, caller=Depends(get_caller)):
     body = clean_body(comment.body)
     enforce_rate_limit(caller["name"])
     with get_connection() as conn:
@@ -116,11 +117,12 @@ def post_comment(thread_id: int, comment: NewComment, caller=Depends(get_caller)
         ).fetchone()
     if new_comment is None:
         raise HTTPException(status_code=404, detail="Thread not found")
+    background_tasks.add_task(run_ai_check, new_comment["id"], body)
     return {**new_comment, "reply_count": 0}
 
 
 @router.post("/comments/{comment_id}/replies", status_code=201)
-def post_reply(comment_id: int, reply: NewComment, caller=Depends(get_caller)):
+def post_reply(comment_id: int, reply: NewComment, background_tasks: BackgroundTasks, caller=Depends(get_caller)):
     body = clean_body(reply.body)
     enforce_rate_limit(caller["name"])
     with get_connection() as conn:
@@ -146,4 +148,5 @@ def post_reply(comment_id: int, reply: NewComment, caller=Depends(get_caller)):
                 status_code=409,
                 detail="This comment was removed, so you can't reply to it",
             )
+    background_tasks.add_task(run_ai_check, new_reply["id"], body)
     return {**new_reply, "reply_count": 0}
