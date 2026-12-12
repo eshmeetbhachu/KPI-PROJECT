@@ -71,3 +71,22 @@ export function postReply(commentId, body) {
     body: JSON.stringify({ body }),
   });
 }
+
+export function reportComment(commentId, reason) {
+  return request(`/comments/${commentId}/reports`, {
+    method: "POST",
+    body: JSON.stringify({ reason }),
+  });
+}
+
+export function getModerationQueue() {
+  return request("/moderation/queue");
+}
+
+export function approveComment(commentId) {
+  return request(`/moderation/comments/${commentId}/approve`, { method: "POST" });
+}
+
+export function removeComment(commentId) {
+  return request(`/moderation/comments/${commentId}/remove`, { method: "POST" });
+}

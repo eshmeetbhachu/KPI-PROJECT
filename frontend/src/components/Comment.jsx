@@ -2,6 +2,7 @@ import { useState } from "react";
 import { getReplies, postReply } from "../api.js";
 import { appendNew } from "../lists.js";
 import CommentBox from "./CommentBox.jsx";
+import ReportBox from "./ReportBox.jsx";
 
 export default function Comment({ comment }) {
   const [replies, setReplies] = useState([]);
@@ -11,6 +12,8 @@ export default function Comment({ comment }) {
   const [hasMore, setHasMore] = useState(comment.reply_count > 0);
   const [error, setError] = useState("");
   const [replying, setReplying] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const [reported, setReported] = useState(false);
 
   function loadReplies() {
     getReplies(comment.id, nextCursor)
@@ -57,7 +60,12 @@ export default function Comment({ comment }) {
       )}
       <div className="actions">
         {!removed && <button className="link-button" onClick={() => setReplying(true)}>Reply</button>}
-        {!removed && <button className="link-button">Report</button>}
+        {!removed && !reported && (
+          <button className="link-button" onClick={() => setReporting(true)}>
+            Report
+          </button>
+        )}
+        {reported && <span>Reported</span>}
         {replies.length === 0 && hasMore && (
           <button className="link-button" onClick={loadReplies}>
             Show {replyLabel(replyCount)}
@@ -67,6 +75,16 @@ export default function Comment({ comment }) {
       </div>
       {replying && (
         <CommentBox submitLabel="Post reply" onPost={sendReply} onCancel={() => setReplying(false)} />
+      )}
+      {reporting && (
+        <ReportBox
+          commentId={comment.id}
+          onReported={() => {
+            setReporting(false);
+            setReported(true);
+          }}
+          onCancel={() => setReporting(false)}
+        />
       )}
       {error && <p className="error">{error}</p>}
       {replies.length > 0 && (

@@ -193,6 +193,15 @@ button:disabled {
   padding: 8px 12px;
 }
 
+.report-box {
+  margin: 8px 0;
+}
+
+.report-box input {
+  flex: 1;
+  min-width: 200px;
+}
+
 /* Messages */
 .banner {
   background: #fff4d6;
