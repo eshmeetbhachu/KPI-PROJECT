@@ -7,6 +7,7 @@ from app.db import get_connection
 router = APIRouter()
 
 MAX_BODY_LENGTH = 2000
+PAGE_SIZE = 10
 
 
 class NewComment(BaseModel):
@@ -23,6 +24,37 @@ def clean_body(body):
             detail=f"Comment must be at most {MAX_BODY_LENGTH} characters",
         )
     return body
+
+
+# The query asks for PAGE_SIZE + 1 rows; getting the extra row means another page exists.
+def make_page(rows):
+    has_more = len(rows) > PAGE_SIZE
+    comments = rows[:PAGE_SIZE]
+    next_cursor = comments[-1]["id"] if has_more else None
+    return {"comments": comments, "next_cursor": next_cursor, "has_more": has_more}
+
+
+@router.get("/threads/{thread_id}/comments")
+def list_comments(thread_id: int, before: int | None = None):
+    with get_connection() as conn:
+        thread = conn.execute("SELECT id FROM threads WHERE id = %s", (thread_id,)).fetchone()
+        if thread is None:
+            raise HTTPException(status_code=404, detail="Thread not found")
+        # Newest first. "before" is the last id the client has; no cursor means the first page.
+        rows = conn.execute(
+            """
+            SELECT c.id, c.thread_id, c.parent_id, c.author, c.body, c.status, c.created_at,
+                   (SELECT COUNT(*) FROM comments r WHERE r.parent_id = c.id) AS reply_count
+            FROM comments c
+            WHERE c.thread_id = %(thread_id)s
+              AND c.parent_id IS NULL
+              AND (%(before)s::bigint IS NULL OR c.id < %(before)s)
+            ORDER BY c.id DESC
+            LIMIT %(limit)s
+            """,
+            {"thread_id": thread_id, "before": before, "limit": PAGE_SIZE + 1},
+        ).fetchall()
+    return make_page(rows)
 
 
 @router.post("/threads/{thread_id}/comments", status_code=201)
