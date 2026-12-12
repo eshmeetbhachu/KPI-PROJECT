@@ -7,7 +7,7 @@ from app.db import get_connection
 router = APIRouter()
 
 MAX_BODY_LENGTH = 2000
-PAGE_SIZE = 10
+PAGE_SIZE = 5
 
 
 class NewComment(BaseModel):

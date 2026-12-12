@@ -1,8 +1,11 @@
+import math
+
 import pytest
 from fastapi.testclient import TestClient
 
 from app.db import get_connection
 from app.main import app
+from app.routes.comments import PAGE_SIZE
 
 HEADERS = {"X-User-Name": "tester"}
 
@@ -51,8 +54,12 @@ def test_replies_nest_five_levels_deep(client, thread_id):
 
 
 def test_paging_through_50_replies_has_no_repeats_or_gaps(client, thread_id):
+    reply_total = 50
+    expected_pages = math.ceil(reply_total / PAGE_SIZE)
     parent_id = post_comment(client, thread_id, "popular").json()["id"]
-    created_ids = [post_reply(client, parent_id, f"reply {n}").json()["id"] for n in range(50)]
+    created_ids = [
+        post_reply(client, parent_id, f"reply {n}").json()["id"] for n in range(reply_total)
+    ]
 
     seen_ids = []
     after = None
@@ -60,16 +67,17 @@ def test_paging_through_50_replies_has_no_repeats_or_gaps(client, thread_id):
     while True:
         params = {} if after is None else {"after": after}
         page = client.get(f"/comments/{parent_id}/replies", params=params).json()
+        assert len(page["comments"]) <= PAGE_SIZE
         seen_ids += [comment["id"] for comment in page["comments"]]
         pages += 1
-        assert pages <= 5, "more pages than 50 replies should need"
+        assert pages <= expected_pages, "more pages than the replies should need"
         if not page["has_more"]:
             break
         after = page["next_cursor"]
 
     # Same ids in the same order: nothing repeated and nothing skipped.
     assert seen_ids == created_ids
-    assert pages == 5
+    assert pages == expected_pages
     assert page["next_cursor"] is None
 
 
