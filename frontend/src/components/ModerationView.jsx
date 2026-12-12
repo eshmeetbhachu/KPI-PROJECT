@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { approveComment, getModerationQueue, removeComment } from "../api.js";
+import { approveComment, getModerationQueue, openModerationStream, removeComment } from "../api.js";
 import FailedChecks from "./FailedChecks.jsx";
 import QueueCard from "./QueueCard.jsx";
 
@@ -7,6 +7,9 @@ export default function ModerationView({ role, onViewThread, onBack }) {
   const [items, setItems] = useState(null);
   const [alreadyHandled, setAlreadyHandled] = useState(false);
   const [error, setError] = useState("");
+  const [connected, setConnected] = useState(false);
+  // Bumped by every nudge and every (re)connect; the queue and failed list reload when it changes.
+  const [refreshCount, setRefreshCount] = useState(0);
 
   function loadQueue() {
     getModerationQueue()
@@ -18,6 +21,24 @@ export default function ModerationView({ role, onViewThread, onBack }) {
     if (role === "moderator") {
       loadQueue();
     }
+  }, [role, refreshCount]);
+
+  // Nudges carry no data: the page reloads through the normal endpoints, which check the role.
+  // Reloading on every (re)connect covers any nudge sent while we were disconnected.
+  useEffect(() => {
+    if (role !== "moderator") {
+      return;
+    }
+    const refresh = () => setRefreshCount((count) => count + 1);
+    const stream = openModerationStream({
+      onOpen: () => {
+        setConnected(true);
+        refresh();
+      },
+      onError: () => setConnected(false),
+      onNudge: refresh,
+    });
+    return () => stream.close();
   }, [role]);
 
   // After any action the queue is loaded again, so it never shows stale cards.
@@ -52,7 +73,7 @@ export default function ModerationView({ role, onViewThread, onBack }) {
       </button>
       <div className="title-row">
         <h1>Moderation queue</h1>
-        <span className="live">Live</span>
+        <span className={connected ? "live" : "live offline"}>{connected ? "Live" : "Reconnecting..."}</span>
       </div>
       <p className="hint">One entry per comment. Approve or Remove closes all open reports on that comment.</p>
       {alreadyHandled && (
@@ -72,7 +93,7 @@ export default function ModerationView({ role, onViewThread, onBack }) {
             onViewThread={() => onViewThread(item.thread_id)}
           />
         ))}
-      <FailedChecks />
+      <FailedChecks refreshCount={refreshCount} />
     </main>
   );
 }

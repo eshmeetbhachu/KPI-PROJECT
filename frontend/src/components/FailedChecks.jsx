@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { getFailedChecks, recheckComment } from "../api.js";
 
 // Comments whose AI check failed (timeout, error, bad answer). A moderator can run it again.
-export default function FailedChecks() {
+export default function FailedChecks({ refreshCount }) {
   const [items, setItems] = useState([]);
   const [message, setMessage] = useState("");
 
@@ -14,7 +14,7 @@ export default function FailedChecks() {
 
   useEffect(() => {
     loadFailed();
-  }, []);
+  }, [refreshCount]);
 
   async function recheck(commentId) {
     setMessage("");
