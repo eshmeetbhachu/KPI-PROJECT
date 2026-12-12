@@ -1,10 +1,8 @@
 import math
 
 import pytest
-from fastapi.testclient import TestClient
 
 from app.db import get_connection
-from app.main import app
 from app.routes.comments import PAGE_SIZE
 from app.services import rate_limiter
 
@@ -16,25 +14,6 @@ HEADERS = {"X-User-Name": "tester"}
 def no_rate_limit(monkeypatch):
     monkeypatch.setattr(rate_limiter, "RATE_LIMIT_POSTS", math.inf)
     rate_limiter.reset()
-
-
-@pytest.fixture
-def client():
-    return TestClient(app)
-
-
-# Each test gets its own new thread, deleted again afterwards.
-@pytest.fixture
-def thread_id():
-    with get_connection() as conn:
-        row = conn.execute(
-            "INSERT INTO threads (title) VALUES ('test thread') RETURNING id"
-        ).fetchone()
-    yield row["id"]
-    with get_connection() as conn:
-        # One statement may delete comments that point at each other.
-        conn.execute("DELETE FROM comments WHERE thread_id = %s", (row["id"],))
-        conn.execute("DELETE FROM threads WHERE id = %s", (row["id"],))
 
 
 def post_comment(client, thread_id, body):

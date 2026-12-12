@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.db import get_connection
-from app.routes import comments
+from app.routes import comments, threads
 
 app = FastAPI()
 
@@ -15,6 +15,7 @@ app.add_middleware(
 )
 
 app.include_router(comments.router)
+app.include_router(threads.router)
 
 
 @app.get("/health")
