@@ -231,6 +231,20 @@ button:disabled {
   font-size: 13px;
 }
 
+.failed-checks {
+  margin-top: 32px;
+}
+
+.failed-checks h2 {
+  font-size: 18px;
+}
+
+.failed-checks li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
 /* Messages */
 .banner {
   background: #fff4d6;

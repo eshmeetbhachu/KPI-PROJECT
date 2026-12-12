@@ -1,7 +1,8 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 
 from app.caller import get_moderator
 from app.db import get_connection
+from app.services.ai_review import run_ai_check
 
 router = APIRouter()
 
@@ -69,3 +70,43 @@ def remove_comment(comment_id: int, moderator=Depends(get_moderator)):
         closed = close_open_reports(conn, comment_id, moderator["name"])
         conn.execute("UPDATE comments SET status = 'removed' WHERE id = %s", (comment_id,))
     return {"comment_id": comment_id, "status": "removed", "closed_reports": closed}
+
+
+@router.get("/moderation/failed-checks")
+def list_failed_checks(moderator=Depends(get_moderator)):
+    with get_connection() as conn:
+        return conn.execute(
+            """
+            SELECT c.id AS comment_id, c.thread_id, t.title AS thread_title,
+                   CASE WHEN c.status = 'removed' THEN NULL ELSE c.author END AS author,
+                   CASE WHEN c.status = 'removed' THEN NULL ELSE c.body END AS body,
+                   c.status, c.created_at
+            FROM comments c
+            JOIN threads t ON t.id = c.thread_id
+            WHERE c.ai_status = 'failed'
+            ORDER BY c.id
+            LIMIT %s
+            """,
+            (QUEUE_LIMIT,),
+        ).fetchall()
+
+
+@router.post("/moderation/comments/{comment_id}/recheck", status_code=202)
+def recheck_comment(comment_id: int, background_tasks: BackgroundTasks, moderator=Depends(get_moderator)):
+    # Moving failed -> pending in one statement means two moderators can't both start a recheck.
+    with get_connection() as conn:
+        comment = conn.execute(
+            """
+            UPDATE comments SET ai_status = 'pending'
+            WHERE id = %s AND ai_status = 'failed'
+            RETURNING id, body
+            """,
+            (comment_id,),
+        ).fetchone()
+        if comment is None:
+            exists = conn.execute("SELECT id FROM comments WHERE id = %s", (comment_id,)).fetchone()
+            if exists is None:
+                raise HTTPException(status_code=404, detail="Comment not found")
+            raise HTTPException(status_code=409, detail="Only a failed AI check can be run again")
+    background_tasks.add_task(run_ai_check, comment["id"], comment["body"])
+    return {"comment_id": comment_id, "ai_status": "pending"}

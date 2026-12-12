@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { approveComment, getModerationQueue, removeComment } from "../api.js";
+import FailedChecks from "./FailedChecks.jsx";
 import QueueCard from "./QueueCard.jsx";
 
 export default function ModerationView({ role, onViewThread }) {
@@ -68,6 +69,7 @@ export default function ModerationView({ role, onViewThread }) {
             onViewThread={() => onViewThread(item.thread_id)}
           />
         ))}
+      <FailedChecks />
     </main>
   );
 }

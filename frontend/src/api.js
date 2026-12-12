@@ -90,3 +90,11 @@ export function approveComment(commentId) {
 export function removeComment(commentId) {
   return request(`/moderation/comments/${commentId}/remove`, { method: "POST" });
 }
+
+export function getFailedChecks() {
+  return request("/moderation/failed-checks");
+}
+
+export function recheckComment(commentId) {
+  return request(`/moderation/comments/${commentId}/recheck`, { method: "POST" });
+}
