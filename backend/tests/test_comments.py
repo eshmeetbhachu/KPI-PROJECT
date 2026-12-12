@@ -68,6 +68,24 @@ def test_paging_through_50_replies_has_no_repeats_or_gaps(client, thread_id):
     assert page["next_cursor"] is None
 
 
+def test_paging_through_top_level_comments_goes_newest_first_without_gaps(client, thread_id):
+    comment_total = 12
+    created_ids = [post_comment(client, thread_id, f"comment {n}").json()["id"] for n in range(comment_total)]
+
+    seen_ids = []
+    before = None
+    while True:
+        params = {} if before is None else {"before": before}
+        page = client.get(f"/threads/{thread_id}/comments", params=params).json()
+        assert len(page["comments"]) <= PAGE_SIZE
+        seen_ids += [comment["id"] for comment in page["comments"]]
+        if not page["has_more"]:
+            break
+        before = page["next_cursor"]
+
+    assert seen_ids == list(reversed(created_ids))
+
+
 def test_empty_comment_is_rejected(client, thread_id):
     response = post_comment(client, thread_id, "   ")
     assert response.status_code == 422

@@ -78,6 +78,13 @@ def test_failed_check_is_tried_twice_then_marked_failed(client, thread_id, broke
     assert comment_id in [item["comment_id"] for item in failed]
 
 
+def test_failed_check_leaves_the_comment_visible_and_out_of_the_queue(client, thread_id, broken_checker):
+    comment_id = post_comment(client, thread_id, "hello")
+    shown = client.get(f"/threads/{thread_id}/comments").json()["comments"][0]
+    assert (shown["id"], shown["status"]) == (comment_id, "visible")
+    assert queue_entries(client, comment_id) == []
+
+
 def test_recheck_runs_the_check_again(client, thread_id, broken_checker, monkeypatch):
     comment_id = post_comment(client, thread_id, "buy now")
     assert ai_status(comment_id) == "failed"

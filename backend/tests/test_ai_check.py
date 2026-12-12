@@ -68,6 +68,12 @@ def test_gemini_garbage_is_a_failed_check(gemini, garbage):
         check_comment("hello")
 
 
+def test_gemini_unreachable_is_a_failed_check(gemini):
+    gemini(httpx.ConnectError("no network"))
+    with pytest.raises(AICheckFailed, match="Could not reach Gemini"):
+        check_comment("hello")
+
+
 def test_gemini_rate_limit_is_a_failed_check(gemini):
     gemini(httpx.Response(429, json={"error": "quota"}))
     with pytest.raises(AICheckFailed, match="429"):

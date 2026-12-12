@@ -2,6 +2,7 @@ import math
 
 import pytest
 
+from app.db import get_connection
 from app.services import rate_limiter
 from app.services.rate_limiter import check_rate_limit
 
@@ -47,3 +48,20 @@ def test_blocked_request_does_not_count():
     assert all(wait > 0 for wait in blocked)
     # If the blocked attempts had been recorded, bob would still be full here.
     assert check_rate_limit("bob", WINDOW) == 0
+
+
+# Through the real endpoints: comments and replies share one limit, and a blocked post saves nothing.
+def test_post_over_the_limit_gets_429_and_is_not_saved(client, thread_id):
+    headers = {"X-User-Name": "fast poster"}
+    ids = []
+    for n in range(LIMIT):
+        response = client.post(f"/threads/{thread_id}/comments", json={"body": f"post {n}"}, headers=headers)
+        assert response.status_code == 201
+        ids.append(response.json()["id"])
+
+    blocked = client.post(f"/comments/{ids[0]}/replies", json={"body": "one more"}, headers=headers)
+    assert blocked.status_code == 429
+    assert int(blocked.headers["Retry-After"]) > 0
+    with get_connection() as conn:
+        saved = conn.execute("SELECT COUNT(*) AS n FROM comments WHERE thread_id = %s", (thread_id,)).fetchone()
+    assert saved["n"] == LIMIT

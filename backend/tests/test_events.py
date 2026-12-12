@@ -1,8 +1,10 @@
+import asyncio
 import threading
 
 import pytest
 
 from app.db import get_connection
+from app.routes.events import find_start_id
 from app.services import rate_limiter
 from app.services.events import THREAD_EVENT_TYPES, events_after, latest_event_id, prune_old_events
 
@@ -154,3 +156,10 @@ def test_comments_posted_at_once_each_get_one_event_and_a_reader_misses_none(cli
     assert sorted(e["payload"]["id"] for e in stored) == sorted(posted)
     # The reader got every event exactly once, in id order.
     assert [e["id"] for e in seen] == [e["id"] for e in stored]
+
+
+# The browser's Last-Event-ID header wins over ?after=; anything that is not a number is a 400.
+def test_stream_start_id_comes_from_the_header_first(client, thread_id):
+    assert asyncio.run(find_start_id("7", "3")) == 7
+    assert asyncio.run(find_start_id(None, "3")) == 3
+    assert client.get(f"/threads/{thread_id}/events", params={"after": "abc"}).status_code == 400

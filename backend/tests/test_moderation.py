@@ -47,6 +47,11 @@ def test_normal_user_gets_403_on_moderation(client, thread_id):
     assert client.post(f"/moderation/comments/{comment_id}/remove", headers=user).status_code == 403
 
 
+def test_moderator_role_without_a_name_gets_401(client):
+    response = client.get("/moderation/queue", headers={"X-User-Role": "moderator"})
+    assert response.status_code == 401
+
+
 def test_report_shows_in_queue_as_one_entry(client, thread_id):
     comment_id = post_comment(client, thread_id, "bad words")
     assert report(client, comment_id, "bob").status_code == 201
