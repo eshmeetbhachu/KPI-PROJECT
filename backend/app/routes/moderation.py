@@ -74,6 +74,14 @@ def remove_comment(comment_id: int, moderator=Depends(get_moderator)):
             "UPDATE comments SET status = 'removed' WHERE id = %s RETURNING thread_id",
             (comment_id,),
         ).fetchone()
+        # The stream is public and replays old events, so the earlier "created" event loses its text too.
+        conn.execute(
+            """
+            UPDATE events SET payload = payload || '{"author": null, "body": null, "status": "removed"}'
+            WHERE thread_id = %s AND type = 'comment_created' AND (payload->>'id')::bigint = %s
+            """,
+            (removed["thread_id"], comment_id),
+        )
         # Only the id: the removed author and text must never reach a viewer.
         add_event(conn, removed["thread_id"], "comment_removed", {"comment_id": comment_id})
         add_event(conn, None, "reports_resolved", {})

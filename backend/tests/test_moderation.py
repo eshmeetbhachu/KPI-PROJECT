@@ -2,6 +2,7 @@ import pytest
 
 from app.db import get_connection
 from app.services import rate_limiter
+from app.services.events import THREAD_EVENT_TYPES, events_after, latest_event_id
 
 AUTHOR = {"X-User-Name": "author"}
 MODERATOR = {"X-User-Name": "mod", "X-User-Role": "moderator"}
@@ -125,3 +126,17 @@ def test_reporting_removed_comment_gives_409(client, thread_id):
     client.post(f"/moderation/comments/{comment_id}/remove", headers=MODERATOR)
 
     assert report(client, comment_id, "carol").status_code == 409
+
+
+# The stream is public, so a replay after removal must not send the removed text either.
+def test_replay_after_removal_does_not_contain_the_removed_text(client, thread_id):
+    with get_connection() as conn:
+        start_id = latest_event_id(conn)
+    comment_id = post_comment(client, thread_id, "secret bad words")
+    report(client, comment_id, "bob")
+    client.post(f"/moderation/comments/{comment_id}/remove", headers=MODERATOR)
+
+    with get_connection() as conn:
+        reset, events = events_after(conn, start_id, thread_id, THREAD_EVENT_TYPES)
+    created = [e["payload"] for e in events if e["type"] == "comment_created"]
+    assert created == [{**created[0], "author": None, "body": None, "status": "removed"}]
