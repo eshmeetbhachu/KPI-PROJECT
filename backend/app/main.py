@@ -22,5 +22,4 @@ def health():
 @app.get("/health/db")
 def health_db():
     with get_connection() as conn:
-        result = conn.execute("SELECT 1").fetchone()[0]
-    return {"db": result}
+        return conn.execute("SELECT 1 AS db").fetchone()
