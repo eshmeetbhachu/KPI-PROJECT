@@ -19,6 +19,11 @@ def thread_id():
         ).fetchone()
     yield row["id"]
     with get_connection() as conn:
+        # Reports point at comments, so they have to go first.
+        conn.execute(
+            "DELETE FROM reports WHERE comment_id IN (SELECT id FROM comments WHERE thread_id = %s)",
+            (row["id"],),
+        )
         # One statement may delete comments that point at each other.
         conn.execute("DELETE FROM comments WHERE thread_id = %s", (row["id"],))
         conn.execute("DELETE FROM threads WHERE id = %s", (row["id"],))
