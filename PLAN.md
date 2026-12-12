@@ -16,7 +16,7 @@ The data is three tables: threads, comments and reports. A reply is just a comme
 
 When someone posts a comment, the browser sends it with their name and role in headers. The backend checks the name, checks the rate limit, validates the text and saves it. The AI check then runs on the saved comment. If it flags the comment, a report row is added and the comment shows up in the moderator queue. Every change also produces an event, so other viewers of the thread see it live.
 
-Replies are paged with a cursor on id, 10 at a time. Removing a comment keeps its row and its replies, and the server hides the author and text.
+Replies are paged with a cursor on id, 5 at a time. Removing a comment keeps its row and its replies, and the server hides the author and text.
 
 I'm building in this order: backend core, rate limiter, thread screen, moderation, AI check, live updates, then tests and writing. The decisions I make along the way go into DECISIONS.md.
 
