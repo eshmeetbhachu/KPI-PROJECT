@@ -1,47 +1,61 @@
 # Decisions
 
-## 1. What happens to replies when a comment with replies is removed
+## 1. Removing a comment that has replies
 
-A removed comment stays in the database with status "removed", and its replies stay where they are. The thread shows a placeholder in its place. The server blanks the author and text in the SQL itself, so the removed text never reaches the browser, even in the raw response.
+A thread is made of comments, and each comment can have any number of replies, to any depth. When a moderator removes a comment, we do not delete it. Every comment and reply has a status, either "visible" or "removed". When the status is "removed", the thread shows "[removed by moderator]" in its place, and the replies under it stay visible.
 
-I rejected deleting the replies too, because it punishes people who replied politely and it destroys the record of who moderated. I rejected orphaning the replies, because they lose their context and jump into the wrong place in the list.
+This is handled on both sides. In the back end, the SQL leaves out the author and text of a removed comment when it reads, so the removed text is never sent to the browser. In the front end, a removed comment is drawn as the marker.
 
-The cost is that the removed text still sits in the database. You can't reply directly to a removed comment (409), but you can reply to its visible replies.
+I considered two other options. Deleting the replies too would punish people who replied politely. Leaving the replies orphaned would make them lose the comment they were answering, and they could jump to the wrong place in the thread.
+
+The limitation of my method is that a removed comment still exists in the database. It is only hidden from the view, and its status is "removed".
 
 ## 2. Rate limiting
 
-(To fill in during the rate limiter phase: how I identify one person, the method, the numbers, and what they see when blocked.)
+Our application has no login, so the only way to recognise a user is the X-User-Name header. We count each name as one person.
+
+For rate limiting we use a sliding window that allows 5 posts in any 60 seconds. Each post drops out of the count 60 seconds after it was made, so the allowance comes back one post at a time. I did not choose a fixed window, because in a fixed window a person can send a burst of requests at the very end of one window and again at the very start of the next, which gets around the limit.
+
+When a person posts too fast, they get a 429 error with a message telling them how many seconds to wait before they can post again.
+
+The counts are kept in the server's memory and not in the database, so a restart empties them. This is one limitation. The other is that a person can change their name and get around the limit.
 
 ## 3. Live updates and reconnecting
 
-(To fill in during the live updates phase: the method, and what a viewer gets after being disconnected for 30 seconds.)
+For live updates we use Server-Sent Events. The page keeps one connection open, and the server sends changes through it. Unlike a WebSocket, it is a one-way connection. I chose it because only the server needs to tell the browser what changed, so a two-way connection isn't needed. I also chose it because the browser's built-in EventSource reconnects by itself and sends the id of the last event it saw. This is useful because when a person goes offline, for example for 30 seconds, they can replay every event that happened after the last one they saw.
+
+To make this work, we added a fourth table, an events table, which acts like a logbook. Every change, whether it's a new comment, a removal or a report, is also written to the events table at the same time as the change itself. For each open page, the server checks this table once every second for events after the last one it sent. The same check does both the live updates and the catching up.
+
+To keep the events in order, we use a lock in PostgreSQL when writing them. Events are kept for 24 hours. If a browser comes back with an id older than the 24 hours of events we keep, the server sends a 'reset' and the page reloads the thread from scratch.
 
 ## 4. The AI check
 
-(To fill in during the AI check phase: what makes it flag, whether a flagged comment stays visible, and what happens if the check is slow or fails.)
+Besides a user reporting a comment, the other way a comment gets flagged is an AI check. We use the Gemini free tier. Every new comment is sent to Gemini, which answers with a flag (true or false) and a short reason. If the flag is true, the comment is treated as a problem. A flagged comment still stays visible until a moderator decides what to do with it. I did not hide flagged comments, because the AI can be wrong, and a wrong flag would silently hide a good comment.
+
+Every comment is first saved and shown, and only after that does the AI check run, in the background, so posting never waits for the AI. If the check cannot be done, because of a technical error or because Gemini is too slow, we give it 10 seconds and one retry. If it still fails, the comment stays visible and is moved into a "Failed AI checks" list on the moderation page, where a moderator can run the check again.
+
+If no Gemini API key is set, a simple word-list checker runs instead, and a comment containing a listed word is flagged. Flagged comments, from the AI or from the word list, go into the moderation queue together with the reports made by users.
+
+One limitation is that nothing retries by itself, so a bad comment can stay up until a moderator checks again.
 
 ## Other decisions
 
-**Threads.** Two seeded threads and a simple picker, with no "create thread". Comments need a discussion to belong to, and two threads let me show that live updates stay inside one thread.
+1. One table for comments and replies. A reply is just a comment with a parent_id, so the same queries work for both, at any depth. Every row also stores thread_id, copied from its parent, so a reply can't land in the wrong thread.
 
-**One table for comments and replies.** A reply is a comment with a parent_id, so one shape and one set of queries covers both. Every comment also stores its thread_id, and a reply copies it from its parent, so a reply can't end up in the wrong thread.
+2. Paging. We use a cursor (the last id), not offset, so new comments cause no repeats or skips. Page size is 5, and the query asks for one extra row to know if there is another page. Top-level comments are newest first, and replies are oldest first.
 
-**Reply tree.** Each reply stores only its parent_id. Replies load one parent at a time, so an index on (parent_id, id) answers the page query directly. I rejected depth, stored paths and a closure table, because they speed up whole-subtree queries, which nothing here needs. If I ever needed a whole subtree, I'd use a recursive query.
+3. One queue entry per comment. A moderator acts on the comment, not on one report. A comment with several reports shows once with all its labels, and one click closes them all. The queue shows at most 100.
 
-**AI flags are rows in reports.** A report means "a reason for a moderator to look at this", with a source of user or ai. This gives one queue query, and approve and remove work the same for both. I rejected putting AI columns on comments, because "dealt with" would be tracked in two places and forgetting one would leave a comment stuck in the queue. The cost is that reporter is empty for AI rows.
+4. Two moderators at once. The database decides. Approve and remove only update reports that are still open, so the second moderator finds nothing and gets a 409. Removing is one transaction, so it all happens or none of it does.
 
-**One queue entry per comment.** The queue groups by comment, so a comment reported by two people and flagged by the AI shows once with three labels.
+5. AI flags are reports. They are rows in reports with the source "ai", so user reports and AI flags share one queue query and one approve/remove path. The reporter is empty for AI rows.
 
-**Reports are resolved, not deleted.** A moderator action fills in resolved_at and resolved_by, which keeps the history. I dropped moderated_by and moderated_at from comments, because they stored the same fact twice. Approve and remove return 409 if there are no open reports, so every action leaves a record, and a removed comment can't be reported.
+6. Identity. We use the X-User-Name and X-User-Role headers, and one check on every moderator route returns 403 for non-moderators. With no real login, this stops accidents, not someone lying on purpose.
 
-**Unique indexes and CHECK rules.** One open report per person per comment. A separate index allows one open AI report per comment, because AI rows have no reporter, and SQL never treats two NULLs as equal, so the first index can't stop duplicates there. CHECK rules also enforce a reporter for user reports and none for AI reports, and a body of 1 to 2000 characters.
+7. A live reply only goes on screen if all older replies are loaded. Otherwise only the reply count goes up, and the reply arrives in the right order through "Load more". This stops a reply from appearing out of order.
 
-**ai_status on comments.** It tracks the AI check itself (pending, passed, flagged, failed). A failed check creates no report, so without it a failure would be invisible and couldn't be retried.
+## Known limits and left out
 
-**Transactions.** Flagging a comment (set ai_status, add the report) and removing one (set the status, resolve its reports) each happen in one transaction, so they can't end up half done.
+No real login. The rate limiter works with one server process only. Reports are not rate limited. Thread counts in the picker don't update live.
 
-**Identity.** The caller is identified by X-User-Name and X-User-Role headers, and the server checks the role on every moderator endpoint (403 otherwise). With no real login, the server only knows what the caller claims, so this stops accidents, not someone lying on purpose. The live stream is public, so it needs no headers.
-
-**Paging.** A cursor on id, not offset, so comments posted while someone is reading don't cause repeats or skips. Top-level comments are newest first, replies are oldest first, and the page size is 10. The frontend skips any comment id it already shows, so live updates and "load more" don't duplicate.
-
-**Left out for now.** An events table (it depends on my live updates decision) and any rate limit storage (decided in that phase).
+Left out: real login, creating threads, editing or deleting your own comments, automatic retry of failed AI checks, paging in the moderation queue.
