@@ -168,3 +168,13 @@ Each test makes its own thread and deletes it afterwards, so your data is not ch
 - The AI check uses Gemini's free tier, and comment text is sent to Google when it is on. Without an API key, a simple word-list checker runs instead.
 - Everything is meant to run locally: Postgres in Docker, the backend on port 8000 and the frontend on port 5173.
 
+
+## Diagrams
+
+### System workflow
+
+![System workflow](assets/system-workflow.png)
+
+### Database tables
+
+![Database tables](assets/database-tables.png)
